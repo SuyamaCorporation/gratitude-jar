@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>感謝の瓶</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+  body { font-family: 'Noto Sans JP', sans-serif; }
+
+  .jar-container {
+    position: relative;
+    width: 180px;
+    height: 220px;
+    margin: 0 auto;
+  }
+
+  .jar-svg {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.15));
+  }
+
+  .paper-notes-area {
+    position: absolute;
+    bottom: 28px;
+    left: 28px;
+    right: 28px;
+    top: 60px;
+    overflow: hidden;
+    border-radius: 0 0 50px 50px;
+  }
+
+  .paper-note {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 3px;
+    opacity: 0.85;
+    transform-origin: center;
+    transition: all 0.3s ease;
+    cursor: default;
+  }
+
+  .paper-note:hover {
+    opacity: 1;
+    z-index: 10;
+  }
+
+  .draw-animation {
+    animation: drawPaper 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  @keyframes drawPaper {
+    0% { transform: translateY(0) scale(1); opacity: 1; }
+    50% { transform: translateY(-80px) scale(1.3); opacity: 1; }
+    100% { transform: translateY(-60px) scale(1.2); opacity: 1; }
+  }
+
+  .add-animation {
+    animation: addNote 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes addNote {
+    0% { transform: scale(0) rotate(0deg); }
+    60% { transform: scale(1.2) rotate(10deg); }
+    100% { transform: scale(1) rotate(var(--rot)); }
+  }
+
+  .reveal-card {
+    animation: revealCard 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes revealCard {
+    0% { transform: scale(0.7) rotate(-5deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .streak-flame {
+    animation: flicker 1.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes flicker {
+    0% { transform: scale(1) rotate(-2deg); }
+    100% { transform: scale(1.1) rotate(2deg); }
+  }
+
+  .cal-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #f59e0b;
+    margin: 2px auto 0;
+  }
+
+  .tab-active {
+    background: #fffbeb;
+    border-bottom: 2px solid #f59e0b;
+    color: #92400e;
+    font-weight: 600;
+  }
+
+  .tab-inactive {
+    color: #6b7280;
+  }
+
+  textarea:focus, input:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #fef3c7; }
+  ::-webkit-scrollbar-thumb { background: #fbbf24; border-radius: 3px; }
+</style>
+</head>
+<body class="bg-amber-50 min-h-screen">
+
+<div class="max-w-md mx-auto px-4 py-6">
+
+  <!-- Header -->
+  <div class="text-center mb-6">
+    <h1 class="text-2xl font-bold text-amber-900">感謝の瓶</h1>
+    <p class="text-sm text-amber-600 mt-1">小さな幸せを貯めよう</p>
+  </div>
+
+  <!-- Jar Visualization -->
+  <div class="bg-white rounded-3xl shadow-md p-6 mb-4">
+    <div class="jar-container" id="jarContainer">
+      <svg class="jar-svg" viewBox="0 0 180 220" xmlns="http://www.w3.org/2000/svg">
+        <!-- lid -->
+        <rect x="55" y="12" width="70" height="18" rx="5" fill="#d97706" opacity="0.9"/>
+        <rect x="48" y="28" width="84" height="10" rx="3" fill="#b45309" opacity="0.8"/>
+        <!-- jar body -->
+        <path d="M40 38 Q32 50 30 80 L28 175 Q28 195 90 195 Q152 195 152 175 L150 80 Q148 50 140 38 Z"
+              fill="rgba(254,243,199,0.6)" stroke="#fbbf24" stroke-width="2.5"/>
+        <!-- shine -->
+        <path d="M50 50 Q46 80 46 120" stroke="white" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+        <!-- base highlight -->
+        <ellipse cx="90" cy="188" rx="52" ry="7" fill="#fbbf24" opacity="0.3"/>
+      </svg>
+      <div class="paper-notes-area" id="paperNotesArea"></div>
+    </div>
+    <!-- Jar count -->
+    <p class="text-center text-amber-700 text-sm mt-2" id="jarCount">0 枚の感謝メモ</p>
+  </div>
+
+  <!-- Streak -->
+  <div class="bg-white rounded-2xl shadow-sm p-4 mb-4 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="text-2xl streak-flame">🔥</span>
+      <div>
+        <p class="text-xs text-gray-500">連続記録</p>
+        <p class="font-bold text-amber-800"><span id="currentStreak">0</span> 日</p>
+      </div>
+    </div>
+    <div class="text-center">
+      <p class="text-xs text-gray-500">最長記録</p>
+      <p class="font-bold text-amber-800"><span id="longestStreak">0</span> 日</p>
+    </div>
+    <div class="text-center">
+      <p class="text-xs text-gray-500">合計メモ</p>
+      <p class="font-bold text-amber-800"><span id="totalCount">0</span> 件</p>
+    </div>
+  </div>
+
+  <!-- Draw Button -->
+  <button id="drawBtn"
+    class="w-full bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold py-3 px-6 rounded-2xl shadow-md transition-all duration-200 mb-4 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+    <span class="text-xl">🎴</span>
+    <span>ランダムに 1 枚引く</span>
+  </button>
+
+  <!-- Drawn Card -->
+  <div id="drawnCard" class="hidden bg-gradient-to-br from-amber-100 to-yellow-50 rounded-2xl shadow-lg p-5 mb-4 border border-amber-200 reveal-card">
+    <div class="flex justify-between items-start mb-2">
+      <span class="text-xs text-amber-600 font-medium" id="drawnDate"></span>
+      <button onclick="hideDrawn()" class="text-gray-400 hover:text-gray-600 text-lg leading-none">&times;</button>
+    </div>
+    <p class="text-gray-800 whitespace-pre-wrap leading-relaxed" id="drawnText"></p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="bg-white rounded-2xl shadow-sm overflow-hidden mb-4">
+    <div class="flex border-b border-amber-100">
+      <button onclick="switchTab('input')" id="tabInput" class="flex-1 py-3 text-sm tab-active transition-all">✏️ 記録する</button>
+      <button onclick="switchTab('list')" id="tabList" class="flex-1 py-3 text-sm tab-inactive transition-all">📋 一覧</button>
+      <button onclick="switchTab('calendar')" id="tabCalendar" class="flex-1 py-3 text-sm tab-inactive transition-all">📅 カレンダー</button>
+      <button onclick="switchTab('export')" id="tabExport" class="flex-1 py-3 text-sm tab-inactive transition-all">📤 出力</button>
+    </div>
+
+    <!-- Input Tab -->
+    <div id="paneInput" class="p-4">
+      <div class="mb-3">
+        <label class="block text-xs font-medium text-gray-600 mb-1">日付</label>
+        <input type="date" id="inputDate" class="w-full border border-amber-200 rounded-xl px-3 py-2 text-sm bg-amber-50 focus:bg-white transition-colors"/>
+      </div>
+      <div class="mb-3">
+        <label class="block text-xs font-medium text-gray-600 mb-1">今日感謝したこと（1〜3 行）</label>
+        <textarea id="inputText" rows="4" maxlength="300"
+          placeholder="・美味しいコーヒーが飲めた&#10;・友人から連絡があった&#10;・天気が良かった"
+          class="w-full border border-amber-200 rounded-xl px-3 py-2 text-sm bg-amber-50 focus:bg-white transition-colors resize-none"></textarea>
+        <p class="text-right text-xs text-gray-400 mt-1"><span id="charCount">0</span>/300</p>
+      </div>
+      <button onclick="addNote()" id="addBtn"
+        class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-xl shadow transition-all flex items-center justify-center gap-2">
+        <span>🫙</span><span>瓶に入れる</span>
+      </button>
+    </div>
+
+    <!-- List Tab -->
+    <div id="paneList" class="hidden p-4">
+      <div id="listContent">
+        <p class="text-center text-gray-400 text-sm py-8">まだメモがありません</p>
+      </div>
+    </div>
+
+    <!-- Calendar Tab -->
+    <div id="paneCalendar" class="hidden p-4">
+      <div class="flex items-center justify-between mb-3">
+        <button onclick="prevMonth()" class="text-amber-600 hover:text-amber-800 font-bold px-2 py-1 rounded-lg hover:bg-amber-100">‹</button>
+        <span class="font-semibold text-amber-800" id="calTitle"></span>
+        <button onclick="nextMonth()" class="text-amber-600 hover:text-amber-800 font-bold px-2 py-1 rounded-lg hover:bg-amber-100">›</button>
+      </div>
+      <div class="grid grid-cols-7 gap-1 text-center text-xs mb-1">
+        <div class="text-red-400 font-medium">日</div>
+        <div class="text-gray-500 font-medium">月</div>
+        <div class="text-gray-500 font-medium">火</div>
+        <div class="text-gray-500 font-medium">水</div>
+        <div class="text-gray-500 font-medium">木</div>
+        <div class="text-gray-500 font-medium">金</div>
+        <div class="text-blue-400 font-medium">土</div>
+      </div>
+      <div id="calGrid" class="grid grid-cols-7 gap-1 text-center text-sm"></div>
+    </div>
+
+    <!-- Export Tab -->
+    <div id="paneExport" class="hidden p-4">
+      <p class="text-xs text-gray-500 mb-2">全メモをテキストで出力（コピペ可）</p>
+      <textarea id="exportArea" readonly rows="12"
+        class="w-full border border-amber-200 rounded-xl px-3 py-2 text-xs bg-amber-50 resize-none font-mono"></textarea>
+      <button onclick="copyExport()"
+        class="mt-2 w-full bg-amber-100 hover:bg-amber-200 text-amber-800 font-medium py-2 rounded-xl text-sm transition-all">
+        📋 クリップボードにコピー
+      </button>
+      <p id="copyMsg" class="text-center text-xs text-green-600 mt-1 hidden">コピーしました！</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 px-4">
+  <div class="bg-white rounded-2xl shadow-xl p-5 w-full max-w-sm">
+    <h3 class="font-bold text-amber-800 mb-3">メモを編集</h3>
+    <input type="date" id="editDate" class="w-full border border-amber-200 rounded-xl px-3 py-2 text-sm mb-2 bg-amber-50"/>
+    <textarea id="editText" rows="5" maxlength="300"
+      class="w-full border border-amber-200 rounded-xl px-3 py-2 text-sm bg-amber-50 resize-none"></textarea>
+    <div class="flex gap-2 mt-3">
+      <button onclick="saveEdit()" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 rounded-xl text-sm">保存</button>
+      <button onclick="closeEdit()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 font-medium py-2 rounded-xl text-sm">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PREFIX = 'gratitude-jar:';
+const NOTES_KEY = PREFIX + 'notes';
+
+let notes = [];
+let editingId = null;
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+
+const NOTE_COLORS = ['#fef08a','#fed7aa','#fca5a5','#bbf7d0','#bfdbfe','#e9d5ff','#fde68a','#fbcfe8'];
+
+// ─── Storage ───────────────────────────────────────────────────────────
+function loadNotes() {
+  try {
+    const raw = localStorage.getItem(NOTES_KEY);
+    notes = raw ? JSON.parse(raw) : [];
+  } catch(e) { notes = []; }
+}
+
+function saveNotes() {
+  localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+}
+
+// ─── Init ──────────────────────────────────────────────────────────────
+function init() {
+  loadNotes();
+  // Set today as default date
+  document.getElementById('inputDate').value = todayStr();
+  document.getElementById('inputText').addEventListener('input', function() {
+    document.getElementById('charCount').textContent = this.value.length;
+  });
+  renderJar();
+  renderStats();
+  renderList();
+  renderCalendar();
+  updateDrawBtn();
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// ─── Add Note ──────────────────────────────────────────────────────────
+function addNote() {
+  const date = document.getElementById('inputDate').value;
+  const text = document.getElementById('inputText').value.trim();
+  if (!text) { alert('感謝メモを入力してください'); return; }
+  if (!date) { alert('日付を選択してください'); return; }
+
+  const note = {
+    id: Date.now().toString(),
+    date,
+    text,
+    color: NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)],
+    rot: (Math.random() * 40 - 20)
+  };
+  notes.unshift(note);
+  saveNotes();
+
+  document.getElementById('inputText').value = '';
+  document.getElementById('charCount').textContent = '0';
+  document.getElementById('inputDate').value = todayStr();
+
+  renderJar(note.id);
+  renderStats();
+  renderList();
+  renderCalendar();
+  updateDrawBtn();
+}
+
+// ─── Jar rendering ─────────────────────────────────────────────────────
+function renderJar(newId) {
+  const area = document.getElementById('paperNotesArea');
+  area.innerHTML = '';
+  const count = Math.min(notes.length, 40);
+  const areaW = 124, areaH = 136;
+
+  for (let i = count - 1; i >= 0; i--) {
+    const n = notes[i];
+    const el = document.createElement('div');
+    el.className = 'paper-note';
+    el.style.cssText = `
+      left: ${8 + Math.random() * (areaW - 36)}px;
+      top: ${Math.max(8, areaH - 30 - Math.floor((count - i) * (areaH - 20) / count))}px;
+      background: ${n.color};
+      --rot: ${n.rot}deg;
+      transform: rotate(${n.rot}deg);
+      border: 1px solid rgba(0,0,0,0.08);
+      box-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+      z-index: ${i + 1};
+    `;
+    if (n.id === newId) el.classList.add('add-animation');
+    area.appendChild(el);
+  }
+
+  const label = notes.length === 0 ? '0 枚の感謝メモ'
+    : `${notes.length} 枚の感謝メモ`;
+  document.getElementById('jarCount').textContent = label;
+}
+
+// ─── Stats ─────────────────────────────────────────────────────────────
+function computeStreaks() {
+  if (!notes.length) return { current: 0, longest: 0 };
+  const dates = [...new Set(notes.map(n => n.date))].sort().reverse();
+  let current = 0, longest = 0, streak = 0;
+  const today = todayStr();
+  let prev = null;
+
+  for (let i = 0; i < dates.length; i++) {
+    const d = new Date(dates[i]);
+    if (i === 0) {
+      // Check if streak is ongoing (today or yesterday)
+      const diff = (new Date(today) - d) / 86400000;
+      if (diff > 1) { streak = 0; longest = 1; current = 0; break; }
+      streak = 1;
+    } else {
+      const prevD = new Date(dates[i - 1]);
+      const gap = (prevD - d) / 86400000;
+      if (gap === 1) { streak++; }
+      else { longest = Math.max(longest, streak); streak = 1; }
+    }
+    longest = Math.max(longest, streak);
+  }
+  current = streak;
+  return { current, longest };
+}
+
+function renderStats() {
+  const { current, longest } = computeStreaks();
+  document.getElementById('currentStreak').textContent = current;
+  document.getElementById('longestStreak').textContent = longest;
+  document.getElementById('totalCount').textContent = notes.length;
+}
+
+// ─── Draw ──────────────────────────────────────────────────────────────
+function updateDrawBtn() {
+  document.getElementById('drawBtn').disabled = notes.length === 0;
+}
+
+document.getElementById('drawBtn').addEventListener('click', function() {
+  if (!notes.length) return;
+  const n = notes[Math.floor(Math.random() * notes.length)];
+  document.getElementById('drawnDate').textContent = formatDate(n.date);
+  document.getElementById('drawnText').textContent = n.text;
+  const card = document.getElementById('drawnCard');
+  card.classList.remove('hidden');
+  card.classList.remove('reveal-card');
+  void card.offsetWidth;
+  card.classList.add('reveal-card');
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+function hideDrawn() {
+  document.getElementById('drawnCard').classList.add('hidden');
+}
+
+// ─── Tabs ──────────────────────────────────────────────────────────────
+function switchTab(name) {
+  ['input','list','calendar','export'].forEach(t => {
+    document.getElementById('pane' + t.charAt(0).toUpperCase() + t.slice(1)).classList.add('hidden');
+    const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+    btn.className = 'flex-1 py-3 text-sm tab-inactive transition-all';
+  });
+  const paneId = 'pane' + name.charAt(0).toUpperCase() + name.slice(1);
+  const tabId = 'tab' + name.charAt(0).toUpperCase() + name.slice(1);
+  document.getElementById(paneId).classList.remove('hidden');
+  document.getElementById(tabId).className = 'flex-1 py-3 text-sm tab-active transition-all';
+
+  if (name === 'export') renderExport();
+  if (name === 'calendar') renderCalendar();
+}
+
+// ─── List ──────────────────────────────────────────────────────────────
+function renderList() {
+  const el = document.getElementById('listContent');
+  if (!notes.length) {
+    el.innerHTML = '<p class="text-center text-gray-400 text-sm py-8">まだメモがありません</p>';
+    return;
+  }
+  el.innerHTML = notes.map(n => `
+    <div class="rounded-xl p-3 mb-2 border border-amber-100 relative" style="background:${n.color}22">
+      <div class="flex justify-between items-center mb-1">
+        <span class="text-xs text-amber-700 font-medium">${formatDate(n.date)}</span>
+        <div class="flex gap-1">
+          <button onclick="startEdit('${n.id}')" class="text-xs text-blue-500 hover:text-blue-700 px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 transition-all">編集</button>
+          <button onclick="deleteNote('${n.id}')" class="text-xs text-red-400 hover:text-red-600 px-2 py-0.5 rounded-lg bg-red-50 hover:bg-red-100 transition-all">削除</button>
+        </div>
+      </div>
+      <p class="text-sm text-gray-700 whitespace-pre-wrap">${escHtml(n.text)}</p>
+    </div>
+  `).join('');
+}
+
+// ─── Edit / Delete ─────────────────────────────────────────────────────
+function startEdit(id) {
+  const n = notes.find(x => x.id === id);
+  if (!n) return;
+  editingId = id;
+  document.getElementById('editDate').value = n.date;
+  document.getElementById('editText').value = n.text;
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function saveEdit() {
+  const n = notes.find(x => x.id === editingId);
+  if (!n) return;
+  n.date = document.getElementById('editDate').value;
+  n.text = document.getElementById('editText').value.trim();
+  if (!n.text) { alert('テキストを入力してください'); return; }
+  notes.sort((a, b) => b.date.localeCompare(a.date));
+  saveNotes();
+  closeEdit();
+  renderJar();
+  renderStats();
+  renderList();
+  renderCalendar();
+}
+
+function closeEdit() {
+  editingId = null;
+  document.getElementById('editModal').classList.add('hidden');
+}
+
+function deleteNote(id) {
+  if (!confirm('このメモを削除しますか？')) return;
+  notes = notes.filter(n => n.id !== id);
+  saveNotes();
+  renderJar();
+  renderStats();
+  renderList();
+  renderCalendar();
+  updateDrawBtn();
+}
+
+// ─── Calendar ──────────────────────────────────────────────────────────
+function renderCalendar() {
+  const title = `${calYear}年 ${calMonth + 1}月`;
+  document.getElementById('calTitle').textContent = title;
+
+  const recordedDates = new Set(notes.map(n => n.date));
+  const today = todayStr();
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+  let html = '';
+  for (let i = 0; i < firstDay; i++) html += '<div></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${calYear}-${String(calMonth + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = dateStr === today;
+    const hasNote = recordedDates.has(dateStr);
+    const isWeekend = (firstDay + d - 1) % 7 === 0 ? 'text-red-400' : (firstDay + d - 1) % 7 === 6 ? 'text-blue-400' : 'text-gray-700';
+    html += `
+      <div class="py-1">
+        <div class="w-7 h-7 mx-auto flex items-center justify-center rounded-full text-xs font-medium
+          ${isToday ? 'bg-amber-500 text-white' : hasNote ? 'bg-amber-100 ' + isWeekend : isWeekend}">
+          ${d}
+        </div>
+        ${hasNote ? '<div class="cal-dot"></div>' : '<div class="h-2"></div>'}
+      </div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+function prevMonth() {
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+}
+function nextMonth() {
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+}
+
+// ─── Export ────────────────────────────────────────────────────────────
+function renderExport() {
+  if (!notes.length) {
+    document.getElementById('exportArea').value = '（メモがありません）';
+    return;
+  }
+  const lines = notes.map(n =>
+    `[${n.date}]\n${n.text}\n`
+  ).join('\n');
+  document.getElementById('exportArea').value =
+    `===== 感謝の瓶 エクスポート（${notes.length}件） =====\n\n` + lines;
+}
+
+function copyExport() {
+  const area = document.getElementById('exportArea');
+  area.select();
+  document.execCommand('copy');
+  const msg = document.getElementById('copyMsg');
+  msg.classList.remove('hidden');
+  setTimeout(() => msg.classList.add('hidden'), 2000);
+}
+
+// ─── Helpers ───────────────────────────────────────────────────────────
+function formatDate(str) {
+  const [y, m, d] = str.split('-');
+  return `${y}年${parseInt(m)}月${parseInt(d)}日`;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Close modal on backdrop click
+document.getElementById('editModal').addEventListener('click', function(e) {
+  if (e.target === this) closeEdit();
+});
+
+// ─── Start ─────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
